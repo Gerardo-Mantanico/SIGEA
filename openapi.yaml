@@ -1,0 +1,266 @@
+openapi: 3.1.0
+info:
+  title: API de Unidad Académica
+  version: 1.0.0
+  description: API para registrar estudiantes, cursos e inscripciones.
+servers:
+  - url: http://localhost:8080
+    description: Servidor local
+tags:
+  - name: Estudiantes
+  - name: Cursos
+  - name: Inscripciones
+paths:
+  /api/students:
+    post:
+      tags: [Estudiantes]
+      summary: Registrar estudiante
+      operationId: registerStudent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StudentRequest'
+            example:
+              carnet: A-100
+              nombre: Ana Pérez
+              correo: ana@example.com
+      responses:
+        '201':
+          description: Estudiante registrado.
+          headers:
+            Location:
+              description: URL del estudiante creado.
+              schema:
+                type: string
+                format: uri-reference
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '409':
+          description: El carné ya está registrado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+
+  /api/courses:
+    post:
+      tags: [Cursos]
+      summary: Registrar curso
+      operationId: registerCourse
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CourseRequest'
+            example:
+              codigo: MAT-101
+              nombre: Álgebra
+              cupo: 30
+      responses:
+        '201':
+          description: Curso registrado.
+          headers:
+            Location:
+              description: URL del curso creado.
+              schema:
+                type: string
+                format: uri-reference
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourseResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '409':
+          description: El código del curso ya está registrado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+
+  /api/students/{studentId}/courses:
+    parameters:
+      - $ref: '#/components/parameters/StudentId'
+    post:
+      tags: [Inscripciones]
+      summary: Asignar curso a estudiante
+      operationId: assignCourse
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssignCourseRequest'
+            example:
+              courseId: 1
+      responses:
+        '204':
+          description: Curso asignado correctamente.
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          description: El estudiante o el curso no existe.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: El curso ya está asignado o no tiene cupos disponibles.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+    get:
+      tags: [Inscripciones]
+      summary: Consultar cursos del estudiante
+      operationId: listStudentCourses
+      responses:
+        '200':
+          description: Cursos asignados al estudiante.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CourseResponse'
+        '404':
+          description: El estudiante no existe.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+
+components:
+  parameters:
+    StudentId:
+      name: studentId
+      in: path
+      required: true
+      description: Identificador del estudiante.
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+
+  responses:
+    ValidationError:
+      description: La solicitud contiene datos inválidos.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+
+  schemas:
+    StudentRequest:
+      type: object
+      required: [carnet, nombre, correo]
+      properties:
+        carnet:
+          type: string
+          minLength: 1
+          description: Carné único del estudiante.
+        nombre:
+          type: string
+          minLength: 1
+        correo:
+          type: string
+          format: email
+          minLength: 1
+
+    StudentResponse:
+      type: object
+      required: [id, carnet, nombre, correo]
+      properties:
+        id:
+          type: integer
+          format: int64
+        carnet:
+          type: string
+        nombre:
+          type: string
+        correo:
+          type: string
+          format: email
+
+    CourseRequest:
+      type: object
+      required: [codigo, nombre, cupo]
+      properties:
+        codigo:
+          type: string
+          minLength: 1
+          description: Código único del curso.
+        nombre:
+          type: string
+          minLength: 1
+        cupo:
+          type: integer
+          format: int32
+          exclusiveMinimum: 0
+          description: Número máximo de estudiantes.
+
+    CourseResponse:
+      type: object
+      required: [id, codigo, nombre, cupo, inscritos]
+      properties:
+        id:
+          type: integer
+          format: int64
+        codigo:
+          type: string
+        nombre:
+          type: string
+        cupo:
+          type: integer
+          format: int32
+        inscritos:
+          type: integer
+          format: int32
+
+    AssignCourseRequest:
+      type: object
+      required: [courseId]
+      properties:
+        courseId:
+          type: integer
+          format: int64
+          minimum: 1
+
+    ApiError:
+      type: object
+      required: [timestamp, status, code, message, path, fieldErrors]
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+        status:
+          type: integer
+          format: int32
+        code:
+          type: string
+          description: Código estable del error.
+          examples: [VALIDATION_ERROR, STUDENT_NOT_FOUND, COURSE_FULL]
+        message:
+          type: string
+        path:
+          type: string
+        fieldErrors:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldError'
+
+    FieldError:
+      type: object
+      required: [field, message]
+      properties:
+        field:
+          type: string
+        message:
+          type: string
