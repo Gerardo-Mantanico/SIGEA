@@ -144,3 +144,4 @@ La asignación usa `AssignCourseCommand`, por lo que el caso de uso no depende d
 - `src/main/java/SIGEC/gt/infrastructure`: configuración y repositorios en memoria.
 - `src/test/java`: pruebas de contexto e integración HTTP.
 # SIGEA
+# SIGEA
