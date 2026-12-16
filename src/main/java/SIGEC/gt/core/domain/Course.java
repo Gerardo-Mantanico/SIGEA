@@ -8,10 +8,15 @@ public class Course {
     private int enrolled;
 
     public Course(Long id, String codigo, String nombre, int cupo) {
+        this(id, codigo, nombre, cupo, 0);
+    }
+
+    public Course(Long id, String codigo, String nombre, int cupo, int enrolled) {
         this.id = id;
         this.codigo = codigo;
         this.nombre = nombre;
         this.cupo = cupo;
+        this.enrolled = enrolled;
     }
 
     public Long id() { return id; }

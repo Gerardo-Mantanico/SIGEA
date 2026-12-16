@@ -11,9 +11,12 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
 import org.springframework.http.ResponseEntity;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.*;
 
 import java.net.URI;
+import java.time.Instant;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/courses")
@@ -31,8 +34,22 @@ public class CourseController {
         return ResponseEntity.created(URI.create("/api/courses/" + course.id())).body(CourseResponse.from(course));
     }
 
+    @GetMapping("/{code}/students")
+    @Operation(summary = "Consultar estudiantes asignados a un curso")
+    public List<AssignedStudentResponse> students(
+            @PathVariable String code,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to) {
+        return service.studentsForCourse(code, from, to).stream()
+                .map(assigned -> new AssignedStudentResponse(assigned.id(), assigned.carnet(), assigned.nombre(),
+                        assigned.correo(), assigned.assignedAt()))
+                .toList();
+    }
+
     public record CourseRequest(@NotBlank String codigo, @NotBlank String nombre, @Positive int cupo) { }
     public record CourseResponse(Long id, String codigo, String nombre, int cupo, int inscritos) {
         static CourseResponse from(Course c) { return new CourseResponse(c.id(), c.codigo(), c.nombre(), c.cupo(), c.enrolled()); }
     }
+
+    public record AssignedStudentResponse(Long id, String carnet, String nombre, String correo, Instant assignedAt) { }
 }

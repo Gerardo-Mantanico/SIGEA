@@ -3,13 +3,25 @@ info:
   title: API de Unidad Académica
   version: 1.0.0
   description: API para registrar estudiantes, cursos e inscripciones.
+  license:
+    name: Uso académico
+    identifier: academic-use
 servers:
-  - url: http://localhost:8080
-    description: Servidor local
+  - url: http://{host}:{port}
+    description: Servidor de la API
+    variables:
+      host:
+        default: 127.0.0.1
+      port:
+        default: '8080'
+security: []
 tags:
   - name: Estudiantes
+    description: Registro y consulta de estudiantes.
   - name: Cursos
+    description: Registro y consulta de cursos.
   - name: Inscripciones
+    description: Asignación y consulta de inscripciones.
 paths:
   /api/students:
     post:
@@ -111,12 +123,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
-        '409':
-          description: El curso ya está asignado o no tiene cupos disponibles.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
+
     get:
       tags: [Inscripciones]
       summary: Consultar cursos del estudiante
@@ -132,6 +139,50 @@ paths:
                   $ref: '#/components/schemas/CourseResponse'
         '404':
           description: El estudiante no existe.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+
+  /api/courses/{code}/students:
+    parameters:
+      - name: code
+        in: path
+        required: true
+        description: Código del curso.
+        schema:
+          type: string
+      - name: from
+        in: query
+        required: true
+        description: Fecha inicial inclusiva en formato ISO-8601.
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        required: true
+        description: Fecha final exclusiva en formato ISO-8601.
+        schema:
+          type: string
+          format: date-time
+    get:
+      tags: [Inscripciones]
+      summary: Consultar estudiantes asignados a un curso
+      operationId: listCourseStudents
+      responses:
+        '200':
+          description: Estudiantes asignados dentro del rango indicado.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AssignedStudentResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          description: El curso no existe.
           content:
             application/json:
               schema:
@@ -232,6 +283,24 @@ components:
           type: integer
           format: int64
           minimum: 1
+
+    AssignedStudentResponse:
+      type: object
+      required: [id, carnet, nombre, correo, assignedAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+        carnet:
+          type: string
+        nombre:
+          type: string
+        correo:
+          type: string
+          format: email
+        assignedAt:
+          type: string
+          format: date-time
 
     ApiError:
       type: object

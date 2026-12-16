@@ -6,10 +6,24 @@ API REST para gestionar estudiantes, cursos e inscripciones de una unidad acadé
 
 - Java 25 o superior.
 - Maven Wrapper incluido en el repositorio.
+- Docker y Docker Compose.
 
-La aplicación usa persistencia en memoria. Los datos se pierden al reiniciar el proceso y no requiere PostgreSQL ni Docker.
+La aplicación usa PostgreSQL, JPA/Hibernate y migraciones Flyway. Los datos se conservan en un volumen Docker.
 
 ## Ejecutar la aplicación
+
+Configura las variables locales y levanta PostgreSQL:
+
+```bash
+cp .env.example .env
+docker compose up -d
+```
+
+Exporta las mismas variables para ejecutar la aplicación desde Maven:
+
+```bash
+set -a; source .env; set +a
+```
 
 Inicia la aplicación en el puerto `8080`:
 
@@ -33,6 +47,16 @@ Ejecuta las pruebas y comprueba que el proyecto compile:
 ```
 
 Las pruebas de integración cubren el registro, la asignación, la consulta, la validación y las reglas de duplicidad.
+
+Para verificar una instalación completamente limpia, se puede usar un proyecto Compose y un puerto temporal:
+
+```bash
+POSTGRES_PORT=55432 docker compose -p sigec-clean --env-file .env.example up -d --wait
+DB_URL=jdbc:postgresql://localhost:55432/sigec DB_USERNAME=sigec DB_PASSWORD=change-me ./mvnw clean test
+docker compose -p sigec-clean down -v
+```
+
+La primera ejecución crea todas las tablas mediante Flyway y el último comando elimina únicamente el volumen temporal de verificación.
 
 ## API
 
@@ -82,6 +106,14 @@ curl http://localhost:8080/api/students/1/courses
 
 Responde `200 OK` con la lista de cursos inscritos. Si el estudiante no existe, responde `404 Not Found`.
 
+### Consultar estudiantes asignados a un curso
+
+```bash
+curl 'http://localhost:8080/api/courses/MAT-101/students?from=2026-01-01T00:00:00Z&to=2027-01-01T00:00:00Z'
+```
+
+El rango usa `from` inclusivo y `to` exclusivo. La respuesta incluye `assignedAt`.
+
 ## Validación y errores
 
 Los errores usan el mismo formato JSON:
@@ -106,6 +138,7 @@ Códigos principales:
 - `COURSE_NOT_FOUND`: el curso no existe.
 - `COURSE_ALREADY_ASSIGNED`: el estudiante ya tiene el curso.
 - `COURSE_FULL`: el curso no tiene cupos.
+- `INVALID_DATE_RANGE`: el rango de fechas no es válido.
 
 ## Documentación OpenAPI
 
@@ -141,7 +174,7 @@ La asignación usa `AssignCourseCommand`, por lo que el caso de uso no depende d
 - `src/main/java/SIGEC/gt/core/application`: reglas de aplicación y excepciones.
 - `src/main/java/SIGEC/gt/core/application/port`: contratos de repositorio e identificación.
 - `src/main/java/SIGEC/gt/api`: controladores, records DTO, errores y OpenAPI.
-- `src/main/java/SIGEC/gt/infrastructure`: configuración y repositorios en memoria.
+- `src/main/java/SIGEC/gt/infrastructure`: configuración, entidades y repositorios JPA.
 - `src/test/java`: pruebas de contexto e integración HTTP.
 # SIGEA
 # SIGEA
