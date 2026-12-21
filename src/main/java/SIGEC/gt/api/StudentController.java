@@ -9,6 +9,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
+import org.springframework.http.ProblemDetail;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.http.ResponseEntity;
@@ -26,8 +27,8 @@ public class StudentController {
     @PostMapping
     @Operation(summary = "Registrar estudiante")
     @ApiResponses({@ApiResponse(responseCode = "201", description = "Estudiante registrado"),
-            @ApiResponse(responseCode = "400", description = "Datos inválidos", content = @Content(schema = @Schema(implementation = ApiError.class))),
-            @ApiResponse(responseCode = "409", description = "El carné ya existe", content = @Content(schema = @Schema(implementation = ApiError.class)))})
+            @ApiResponse(responseCode = "400", description = "Datos inválidos", content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "409", description = "El carné ya existe", content = @Content(schema = @Schema(implementation = ProblemDetail.class)))})
     public ResponseEntity<StudentResponse> create(@Valid @RequestBody StudentRequest request) {
         Student student = service.registerStudent(request.carnet(), request.nombre(), request.correo());
         return ResponseEntity.created(URI.create("/api/students/" + student.id())).body(StudentResponse.from(student));
@@ -36,7 +37,7 @@ public class StudentController {
     @GetMapping("/{id}/courses")
     @Operation(summary = "Consultar cursos del estudiante")
     @ApiResponses({@ApiResponse(responseCode = "200", description = "Cursos del estudiante"),
-            @ApiResponse(responseCode = "404", description = "Estudiante inexistente", content = @Content(schema = @Schema(implementation = ApiError.class)))})
+            @ApiResponse(responseCode = "404", description = "Estudiante inexistente", content = @Content(schema = @Schema(implementation = ProblemDetail.class)))})
     public List<CourseResponse> courses(@PathVariable Long id) {
         return service.coursesForStudent(id).stream().map(CourseResponse::from).toList();
     }

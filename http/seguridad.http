@@ -1,0 +1,78 @@
+### Ejercicio 4 — Autorización por permiso: acceso válido, 401 y 403
+# Uso: REST Client (VS Code) o el cliente HTTP de IntelliJ.
+# Las contraseñas se toman de variables de entorno del sistema / archivo .env local,
+# nunca se escriben aquí. Define en tu entorno ADMIN_PASSWORD y ASSISTANT_PASSWORD.
+
+@baseUrl = http://localhost:8080
+
+### 1) Login como admin (rol ADMIN, tiene courses:write)
+# @name loginAdmin
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{ "username": "admin", "password": "{{$processEnv ADMIN_PASSWORD}}" }
+
+# Respuesta observada:
+# HTTP/1.1 200
+# Content-Type: application/json
+# {"accessToken":"eyJ...","tokenType":"Bearer","expiresIn":900}
+
+### 2) Login como asistente (rol ASSISTANT, NO tiene courses:write)
+# @name loginAsistente
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{ "username": "asistente", "password": "{{$processEnv ASSISTANT_PASSWORD}}" }
+
+### 3) ACCESO VÁLIDO — token con permiso courses:write → 201
+POST {{baseUrl}}/api/courses
+Authorization: Bearer {{loginAdmin.response.body.accessToken}}
+Content-Type: application/json
+
+{ "codigo": "SEG-101", "nombre": "Seguridad de APIs", "cupo": 30 }
+
+# Respuesta observada:
+# HTTP/1.1 201
+# Location: /api/courses/2
+# Content-Type: application/json
+# {"id":2,"codigo":"SEG-101","nombre":"Seguridad de APIs","cupo":30,"inscritos":0}
+
+### 4) 401 — sin token
+POST {{baseUrl}}/api/courses
+Content-Type: application/json
+
+{ "codigo": "SEG-102", "nombre": "Sin token", "cupo": 30 }
+
+# Respuesta observada:
+# HTTP/1.1 401
+# WWW-Authenticate: Bearer
+# Content-Type: application/problem+json
+# {"detail":"Se requiere un token Bearer válido para acceder a este recurso","instance":"/api/courses",
+#  "status":401,"title":"Unauthorized","code":"UNAUTHORIZED","timestamp":"2026-12-21T03:48:46.883097189Z","fieldErrors":[]}
+
+### 4b) 401 — token alterado (firma inválida)
+POST {{baseUrl}}/api/courses
+Authorization: Bearer {{loginAdmin.response.body.accessToken}}x
+Content-Type: application/json
+
+{ "codigo": "SEG-102", "nombre": "Token alterado", "cupo": 30 }
+
+# Respuesta observada:
+# HTTP/1.1 401
+# WWW-Authenticate: Bearer error="invalid_token"
+# Content-Type: application/problem+json
+# {"detail":"El token no es válido, expiró o no fue emitido por esta API","instance":"/api/courses",
+#  "status":401,"title":"Unauthorized","code":"INVALID_TOKEN","timestamp":"2026-12-21T03:48:46.899957024Z","fieldErrors":[]}
+
+### 5) 403 — autenticado, pero sin el permiso courses:write
+POST {{baseUrl}}/api/courses
+Authorization: Bearer {{loginAsistente.response.body.accessToken}}
+Content-Type: application/json
+
+{ "codigo": "SEG-103", "nombre": "Sin permiso", "cupo": 30 }
+
+# Respuesta observada:
+# HTTP/1.1 403
+# Content-Type: application/problem+json
+# {"detail":"No tiene el permiso requerido para realizar esta operación","instance":"/api/courses",
+#  "status":403,"title":"Forbidden","code":"ACCESS_DENIED","timestamp":"2026-12-21T03:48:46.910038142Z","fieldErrors":[]}

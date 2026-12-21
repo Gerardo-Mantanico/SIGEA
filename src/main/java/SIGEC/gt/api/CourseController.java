@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
+import org.springframework.http.ProblemDetail;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
 import org.springframework.http.ResponseEntity;
@@ -27,8 +28,8 @@ public class CourseController {
     @PostMapping
     @Operation(summary = "Registrar curso")
     @ApiResponses({@ApiResponse(responseCode = "201", description = "Curso registrado"),
-            @ApiResponse(responseCode = "400", description = "Datos inválidos", content = @Content(schema = @Schema(implementation = ApiError.class))),
-            @ApiResponse(responseCode = "409", description = "El código ya existe", content = @Content(schema = @Schema(implementation = ApiError.class)))})
+            @ApiResponse(responseCode = "400", description = "Datos inválidos", content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "409", description = "El código ya existe", content = @Content(schema = @Schema(implementation = ProblemDetail.class)))})
     public ResponseEntity<CourseResponse> create(@Valid @RequestBody CourseRequest request) {
         Course course = service.registerCourse(request.codigo(), request.nombre(), request.cupo());
         return ResponseEntity.created(URI.create("/api/courses/" + course.id())).body(CourseResponse.from(course));

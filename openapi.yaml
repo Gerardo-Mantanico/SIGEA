@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
   title: API de Unidad Académica
-  version: 1.0.0
-  description: API para registrar estudiantes, cursos e inscripciones.
+  version: 1.1.0
+  description: API para registrar estudiantes, cursos e inscripciones. Requiere un JWT Bearer obtenido en POST /api/auth/login.
   license:
     name: Uso académico
     identifier: academic-use
@@ -14,8 +14,11 @@ servers:
         default: 127.0.0.1
       port:
         default: '8080'
-security: []
+security:
+  - bearerAuth: []
 tags:
+  - name: Autenticación
+    description: Inicio de sesión y emisión de JWT.
   - name: Estudiantes
     description: Registro y consulta de estudiantes.
   - name: Cursos
@@ -23,11 +26,43 @@ tags:
   - name: Inscripciones
     description: Asignación y consulta de inscripciones.
 paths:
+  /api/auth/login:
+    post:
+      tags: [Autenticación]
+      summary: Iniciar sesión y obtener un JWT Bearer
+      operationId: login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            example:
+              username: admin
+              password: '<contraseña>'
+      responses:
+        '200':
+          description: Token emitido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          description: Credenciales incorrectas (código INVALID_CREDENTIALS).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+
   /api/students:
     post:
       tags: [Estudiantes]
       summary: Registrar estudiante
       operationId: registerStudent
+      description: 'Requiere el permiso `students:write`.'
       requestBody:
         required: true
         content:
@@ -56,15 +91,20 @@ paths:
         '409':
           description: El carné ya está registrado.
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: '#/components/schemas/ApiError'
+                $ref: '#/components/schemas/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
 
   /api/courses:
     post:
       tags: [Cursos]
       summary: Registrar curso
       operationId: registerCourse
+      description: 'Requiere el permiso `courses:write`.'
       requestBody:
         required: true
         content:
@@ -93,9 +133,13 @@ paths:
         '409':
           description: El código del curso ya está registrado.
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: '#/components/schemas/ApiError'
+                $ref: '#/components/schemas/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
 
   /api/students/{studentId}/courses:
     parameters:
@@ -104,6 +148,7 @@ paths:
       tags: [Inscripciones]
       summary: Asignar curso a estudiante
       operationId: assignCourse
+      description: 'Requiere el permiso `enrollments:write`.'
       requestBody:
         required: true
         content:
@@ -120,14 +165,19 @@ paths:
         '404':
           description: El estudiante o el curso no existe.
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: '#/components/schemas/ApiError'
+                $ref: '#/components/schemas/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
 
     get:
       tags: [Inscripciones]
       summary: Consultar cursos del estudiante
       operationId: listStudentCourses
+      description: 'Requiere el permiso `students:read`.'
       responses:
         '200':
           description: Cursos asignados al estudiante.
@@ -140,9 +190,13 @@ paths:
         '404':
           description: El estudiante no existe.
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: '#/components/schemas/ApiError'
+                $ref: '#/components/schemas/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
 
   /api/courses/{code}/students:
     parameters:
@@ -170,6 +224,7 @@ paths:
       tags: [Inscripciones]
       summary: Consultar estudiantes asignados a un curso
       operationId: listCourseStudents
+      description: 'Requiere el permiso `courses:read`.'
       responses:
         '200':
           description: Estudiantes asignados dentro del rango indicado.
@@ -184,11 +239,22 @@ paths:
         '404':
           description: El curso no existe.
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: '#/components/schemas/ApiError'
+                $ref: '#/components/schemas/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
 
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: 'JWT HS256 emitido por /api/auth/login. Se validan firma, expiración e emisor.'
+
   parameters:
     StudentId:
       name: studentId
@@ -204,11 +270,54 @@ components:
     ValidationError:
       description: La solicitud contiene datos inválidos.
       content:
-        application/json:
+        application/problem+json:
           schema:
-            $ref: '#/components/schemas/ApiError'
+            $ref: '#/components/schemas/Problem'
+
+    Unauthorized:
+      description: Falta el token o no es válido (UNAUTHORIZED, INVALID_TOKEN).
+      headers:
+        WWW-Authenticate:
+          schema:
+            type: string
+          example: Bearer error="invalid_token"
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: El token es válido, pero no tiene el permiso requerido (ACCESS_DENIED).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
 
   schemas:
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          minLength: 1
+        password:
+          type: string
+          format: password
+          minLength: 1
+
+    TokenResponse:
+      type: object
+      required: [accessToken, tokenType, expiresIn]
+      properties:
+        accessToken:
+          type: string
+        tokenType:
+          type: string
+          const: Bearer
+        expiresIn:
+          type: integer
+          description: Segundos de vigencia del token.
+
     StudentRequest:
       type: object
       required: [carnet, nombre, correo]
@@ -302,24 +411,32 @@ components:
           type: string
           format: date-time
 
-    ApiError:
+    Problem:
       type: object
-      required: [timestamp, status, code, message, path, fieldErrors]
+      description: Problem Details (RFC 9457) con extensiones code, timestamp y fieldErrors.
+      required: [title, status, detail, instance, code, timestamp, fieldErrors]
       properties:
-        timestamp:
+        type:
           type: string
-          format: date-time
+          format: uri-reference
+          default: about:blank
+        title:
+          type: string
         status:
           type: integer
           format: int32
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri-reference
         code:
           type: string
           description: Código estable del error.
-          examples: [VALIDATION_ERROR, STUDENT_NOT_FOUND, COURSE_FULL]
-        message:
+          examples: [VALIDATION_ERROR, STUDENT_NOT_FOUND, COURSE_FULL, UNAUTHORIZED, INVALID_TOKEN, ACCESS_DENIED]
+        timestamp:
           type: string
-        path:
-          type: string
+          format: date-time
         fieldErrors:
           type: array
           items:
